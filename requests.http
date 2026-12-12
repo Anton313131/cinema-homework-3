@@ -1,0 +1,672 @@
+# Start the API with an empty MongoDB database (docker compose down -v && docker compose up -d --wait).
+# In VS Code REST Client, select Send Request above each request in order.
+# Every ID comes from a variable. Use a fresh database before repeating the walkthrough.
+@baseUrl = http://localhost:3000
+@missingId = 000000000000000000000000
+@badId = not-an-object-id
+@filmId = {{createFilm.response.body.$.id}}
+@otherFilmId = {{createOtherFilm.response.body.$.id}}
+@spareFilmId = {{createSpareFilm.response.body.$.id}}
+@hallId = {{createHall.response.body.$.id}}
+@spareHallId = {{createSpareHall.response.body.$.id}}
+@showingId = {{createShowing.response.body.$.id}}
+@tiedShowingId = {{createTiedShowing.response.body.$.id}}
+@bookingId = {{createBooking.response.body.$.id}}
+@replacementBookingId = {{rebookSeats.response.body.$.id}}
+@showingDate = 2099-06-08
+@tiedStart = 2099-06-08T23:30:00Z
+@nextDayStart = 2099-06-08T22:30:00-02:00
+
+###
+
+# 200. The response opens Swagger UI.
+GET {{baseUrl}}/docs
+
+###
+
+# 400. Check statusCode, message, and path. The film needs a release year.
+POST {{baseUrl}}/films
+Content-Type: application/json
+
+{"title":"Arrival","durationMinutes":116}
+
+###
+
+# 400. The release year must be a number.
+POST {{baseUrl}}/films
+Content-Type: application/json
+
+{"title":"Arrival","durationMinutes":116,"releaseYear":"2016"}
+
+###
+
+# 400. The duration must be a positive integer.
+POST {{baseUrl}}/films
+Content-Type: application/json
+
+{"title":"Arrival","durationMinutes":0,"releaseYear":2016}
+
+###
+
+# 201. Save the film ID for later requests.
+# @name createFilm
+POST {{baseUrl}}/films
+Content-Type: application/json
+
+{"title":"Arrival","durationMinutes":116,"releaseYear":2016}
+
+###
+
+# 201. Give the tied showing a different film so the filters can distinguish them.
+# @name createOtherFilm
+POST {{baseUrl}}/films
+Content-Type: application/json
+
+{"title":"Moon","durationMinutes":97,"releaseYear":2009}
+
+###
+
+# 200. The list contains Arrival and Moon.
+GET {{baseUrl}}/films
+
+###
+
+# 200. The response contains Arrival with its ID.
+GET {{baseUrl}}/films/{{filmId}}
+
+###
+
+# 404. The film ID does not exist.
+GET {{baseUrl}}/films/{{missingId}}
+
+###
+
+# 400. The ID is not a valid ObjectId. The check runs before the database query.
+GET {{baseUrl}}/films/{{badId}}
+
+###
+
+# 200. The title changes while the duration and release year keep their values.
+PATCH {{baseUrl}}/films/{{filmId}}
+Content-Type: application/json
+
+{"title":"Arrival (2016)"}
+
+###
+
+# 400. A fractional duration is invalid on update.
+PATCH {{baseUrl}}/films/{{filmId}}
+Content-Type: application/json
+
+{"durationMinutes":116.5}
+
+###
+
+# 404. The film to update does not exist.
+PATCH {{baseUrl}}/films/{{missingId}}
+Content-Type: application/json
+
+{"title":"Missing film"}
+
+###
+
+# 400. The ID is not a valid ObjectId. The check runs before the database query.
+PATCH {{baseUrl}}/films/{{badId}}
+Content-Type: application/json
+
+{"title":"Missing film"}
+
+###
+
+# 201. Create a film with no showings to check deletion.
+# @name createSpareFilm
+POST {{baseUrl}}/films
+Content-Type: application/json
+
+{"title":"Solaris","durationMinutes":167,"releaseYear":1972}
+
+###
+
+# 204. The response has an empty body.
+DELETE {{baseUrl}}/films/{{spareFilmId}}
+
+###
+
+# 404. The film was already deleted.
+DELETE {{baseUrl}}/films/{{spareFilmId}}
+
+###
+
+# 400. The film ID is not a valid ObjectId.
+DELETE {{baseUrl}}/films/{{badId}}
+
+###
+
+# 400. The hall needs a name.
+POST {{baseUrl}}/halls
+Content-Type: application/json
+
+{"rows":3,"seatsPerRow":5}
+
+###
+
+# 400. The number of rows must be a number.
+POST {{baseUrl}}/halls
+Content-Type: application/json
+
+{"name":"Main Hall","rows":"3","seatsPerRow":5}
+
+###
+
+# 400. The number of seats per row must be positive.
+POST {{baseUrl}}/halls
+Content-Type: application/json
+
+{"name":"Main Hall","rows":3,"seatsPerRow":0}
+
+###
+
+# 400. The number of rows must be an integer.
+POST {{baseUrl}}/halls
+Content-Type: application/json
+
+{"name":"Main Hall","rows":1.5,"seatsPerRow":5}
+
+###
+
+# 201. Save the ID of the 3-row, 5-seat hall.
+# @name createHall
+POST {{baseUrl}}/halls
+Content-Type: application/json
+
+{"name":"Main Hall","rows":3,"seatsPerRow":5}
+
+###
+
+# 409. A hall named Main Hall already exists.
+POST {{baseUrl}}/halls
+Content-Type: application/json
+
+{"name":"Main Hall","rows":2,"seatsPerRow":4}
+
+###
+
+# 200. The list contains Main Hall.
+GET {{baseUrl}}/halls
+
+###
+
+# 200. Count 15 seats. Rows are 1 through 3, with seats 1 through 5 in each row.
+GET {{baseUrl}}/halls/{{hallId}}
+
+###
+
+# 404. The hall ID does not exist.
+GET {{baseUrl}}/halls/{{missingId}}
+
+###
+
+# 400. The ID is not a valid ObjectId. The check runs before the database query.
+GET {{baseUrl}}/halls/{{badId}}
+
+###
+
+# 201. Create a hall with no showings to check deletion.
+# @name createSpareHall
+POST {{baseUrl}}/halls
+Content-Type: application/json
+
+{"name":"Studio","rows":1,"seatsPerRow":4}
+
+###
+
+# 204. The response has an empty body.
+DELETE {{baseUrl}}/halls/{{spareHallId}}
+
+###
+
+# 404. The hall was already deleted.
+DELETE {{baseUrl}}/halls/{{spareHallId}}
+
+###
+
+# 400. The hall ID is not a valid ObjectId.
+DELETE {{baseUrl}}/halls/{{badId}}
+
+###
+
+# 400. The message identifies the missing price.
+POST {{baseUrl}}/showings
+Content-Type: application/json
+
+{"filmId":"{{filmId}}","hallId":"{{hallId}}","startsAt":"{{tiedStart}}"}
+
+###
+
+# 400. The message identifies the wrong type for filmId.
+POST {{baseUrl}}/showings
+Content-Type: application/json
+
+{"filmId":42,"hallId":"{{hallId}}","startsAt":"{{tiedStart}}","price":12500}
+
+###
+
+# 400. The message identifies the unknown film.
+POST {{baseUrl}}/showings
+Content-Type: application/json
+
+{"filmId":"{{missingId}}","hallId":"{{hallId}}","startsAt":"{{tiedStart}}","price":12500}
+
+###
+
+# 400. The message says filmId is not a valid ObjectId.
+POST {{baseUrl}}/showings
+Content-Type: application/json
+
+{"filmId":"123","hallId":"{{hallId}}","startsAt":"{{tiedStart}}","price":12500}
+
+###
+
+# 400. The message identifies the unknown hall.
+POST {{baseUrl}}/showings
+Content-Type: application/json
+
+{"filmId":"{{filmId}}","hallId":"{{missingId}}","startsAt":"{{tiedStart}}","price":12500}
+
+###
+
+# 400. The message says hallId is not a valid ObjectId.
+POST {{baseUrl}}/showings
+Content-Type: application/json
+
+{"filmId":"{{filmId}}","hallId":"123","startsAt":"{{tiedStart}}","price":12500}
+
+###
+
+# 400. The message identifies the invalid date-time in startsAt.
+POST {{baseUrl}}/showings
+Content-Type: application/json
+
+{"filmId":"{{filmId}}","hallId":"{{hallId}}","startsAt":"tomorrow","price":12500}
+
+###
+
+# 400. The message identifies startsAt as a time in the past.
+POST {{baseUrl}}/showings
+Content-Type: application/json
+
+{"filmId":"{{filmId}}","hallId":"{{hallId}}","startsAt":"2000-01-01T12:00:00Z","price":12500}
+
+###
+
+# 400. The message identifies price as a value that must be positive.
+POST {{baseUrl}}/showings
+Content-Type: application/json
+
+{"filmId":"{{filmId}}","hallId":"{{hallId}}","startsAt":"{{tiedStart}}","price":0}
+
+###
+
+# 400. The message identifies price as a value that must be an integer.
+POST {{baseUrl}}/showings
+Content-Type: application/json
+
+{"filmId":"{{filmId}}","hallId":"{{hallId}}","startsAt":"{{tiedStart}}","price":12500.5}
+
+###
+
+# 201. Create the latest showing first. Its UTC start is June 9 at 00:30.
+POST {{baseUrl}}/showings
+Content-Type: application/json
+
+{"filmId":"{{filmId}}","hallId":"{{hallId}}","startsAt":"{{nextDayStart}}","price":13000}
+
+###
+
+# 201. Create the June 8 showing for Arrival (2016).
+# @name createShowing
+POST {{baseUrl}}/showings
+Content-Type: application/json
+
+{"filmId":"{{filmId}}","hallId":"{{hallId}}","startsAt":"{{tiedStart}}","price":12500}
+
+###
+
+# 201. Create the June 8 showing for Moon at the same instant.
+# @name createTiedShowing
+POST {{baseUrl}}/showings
+Content-Type: application/json
+
+{"filmId":"{{otherFilmId}}","hallId":"{{hallId}}","startsAt":"{{tiedStart}}","price":11000}
+
+###
+
+# 200. Check total = 3, page = 1, and limit = 20. The tied June 8 showings
+# come first in ascending ID order. Each item has filmTitle and hallName.
+GET {{baseUrl}}/showings
+
+###
+
+# 200. Check total = 2. Items contains both Arrival (2016) showings in start-time order.
+GET {{baseUrl}}/showings?filmId={{filmId}}
+
+###
+
+# 200. The UTC date selects the two June 8 showings in ascending ID order.
+GET {{baseUrl}}/showings?date={{showingDate}}
+
+###
+
+# 200. The showing with an offset starts on June 9 UTC and is the only match.
+GET {{baseUrl}}/showings?date=2099-06-09
+
+###
+
+# 200. Only the Arrival (2016) showing on June 8 UTC matches both filters.
+GET {{baseUrl}}/showings?filmId={{filmId}}&date={{showingDate}}
+
+###
+
+# 200. Check total = 0 and items = [] for a day without showings.
+GET {{baseUrl}}/showings?date=2099-06-10
+
+###
+
+# 400. The date must use YYYY-MM-DD.
+GET {{baseUrl}}/showings?date=2099-6-8
+
+###
+
+# 400. The date must be a valid calendar day.
+GET {{baseUrl}}/showings?date=2099-02-30
+
+###
+
+# 200. Check total = 3, page = 1, and limit = 1. June 9 is the only item.
+GET {{baseUrl}}/showings?sort=desc&page=1&limit=1
+
+###
+
+# 200. Check total = 3, page = 2, and limit = 1. The item is the first June 8
+# showing in ascending ID order, even though start times are in descending order.
+GET {{baseUrl}}/showings?sort=desc&page=2&limit=1
+
+###
+
+# 200. Check total = 2 and limit = 1. The item is the second June 8 showing by ID.
+GET {{baseUrl}}/showings?date={{showingDate}}&sort=asc&page=2&limit=1
+
+###
+
+# 200. Check total = 3 and items = []. Page 4 is beyond the last result.
+GET {{baseUrl}}/showings?page=4&limit=1
+
+###
+
+# 400. Page numbers start at 1.
+GET {{baseUrl}}/showings?page=0
+
+###
+
+# 400. Page numbers must be integers.
+GET {{baseUrl}}/showings?page=1.5
+
+###
+
+# 400. A page must allow at least one result.
+GET {{baseUrl}}/showings?limit=0
+
+###
+
+# 400. A page can contain at most 100 results.
+GET {{baseUrl}}/showings?limit=101
+
+###
+
+# 400. The limit must be an integer.
+GET {{baseUrl}}/showings?limit=1.5
+
+###
+
+# 400. Sort must be asc or desc.
+GET {{baseUrl}}/showings?sort=latest
+
+###
+
+# 400. filmId must be a valid ObjectId.
+GET {{baseUrl}}/showings?filmId={{badId}}
+
+###
+
+# 200. Check filmTitle equals Arrival (2016) and hallName equals Main Hall.
+GET {{baseUrl}}/showings/{{showingId}}
+
+###
+
+# 404. The showing ID does not exist.
+GET {{baseUrl}}/showings/{{missingId}}
+
+###
+
+# 400. The ID is not a valid ObjectId. The check runs before the database query.
+GET {{baseUrl}}/showings/{{badId}}
+
+###
+
+# 409. A showing still references the film. MongoDB has no foreign keys, so the service checks this with a query.
+DELETE {{baseUrl}}/films/{{filmId}}
+
+###
+
+# 409. A showing still references the hall.
+DELETE {{baseUrl}}/halls/{{hallId}}
+
+###
+
+# 200. All 15 seats have isBooked set to false.
+GET {{baseUrl}}/showings/{{showingId}}/seats
+
+###
+
+# 404. The showing has no matching ID.
+GET {{baseUrl}}/showings/{{missingId}}/seats
+
+###
+
+# 400. The ID is not a valid ObjectId. The check runs before the database query.
+GET {{baseUrl}}/showings/{{badId}}/seats
+
+###
+
+# 404. The showing has no matching ID.
+POST {{baseUrl}}/showings/{{missingId}}/bookings
+Content-Type: application/json
+
+{"seats":[{"row":1,"seat":1}]}
+
+###
+
+# 400. The ID is not a valid ObjectId. The check runs before the database query.
+POST {{baseUrl}}/showings/{{badId}}/bookings
+Content-Type: application/json
+
+{"seats":[{"row":1,"seat":1}]}
+
+###
+
+# 400. The booking needs a seats array.
+POST {{baseUrl}}/showings/{{showingId}}/bookings
+Content-Type: application/json
+
+{}
+
+###
+
+# 400. A seat object cannot replace the array.
+POST {{baseUrl}}/showings/{{showingId}}/bookings
+Content-Type: application/json
+
+{"seats":{"row":1,"seat":1}}
+
+###
+
+# 400. The seats array must contain at least one seat.
+POST {{baseUrl}}/showings/{{showingId}}/bookings
+Content-Type: application/json
+
+{"seats":[]}
+
+###
+
+# 400. Each seat must be an object.
+POST {{baseUrl}}/showings/{{showingId}}/bookings
+Content-Type: application/json
+
+{"seats":[null]}
+
+###
+
+# 400. Each seat needs both coordinates.
+POST {{baseUrl}}/showings/{{showingId}}/bookings
+Content-Type: application/json
+
+{"seats":[{"row":1}]}
+
+###
+
+# 400. Coordinates must be numbers.
+POST {{baseUrl}}/showings/{{showingId}}/bookings
+Content-Type: application/json
+
+{"seats":[{"row":"1","seat":1}]}
+
+###
+
+# 400. Coordinates must be integers.
+POST {{baseUrl}}/showings/{{showingId}}/bookings
+Content-Type: application/json
+
+{"seats":[{"row":1,"seat":1.5}]}
+
+###
+
+# 400. Coordinates start at 1.
+POST {{baseUrl}}/showings/{{showingId}}/bookings
+Content-Type: application/json
+
+{"seats":[{"row":0,"seat":1}]}
+
+###
+
+# 400. Main Hall has only three rows.
+POST {{baseUrl}}/showings/{{showingId}}/bookings
+Content-Type: application/json
+
+{"seats":[{"row":4,"seat":1}]}
+
+###
+
+# 400. Main Hall has only five seats per row.
+POST {{baseUrl}}/showings/{{showingId}}/bookings
+Content-Type: application/json
+
+{"seats":[{"row":1,"seat":6}]}
+
+###
+
+# 400. A booking cannot include the same coordinate pair twice.
+POST {{baseUrl}}/showings/{{showingId}}/bookings
+Content-Type: application/json
+
+{"seats":[{"row":1,"seat":1},{"row":1,"seat":1}]}
+
+###
+
+# 201. Check totalPrice equals 25000 kopecks for two 12500-kopeck seats.
+# @name createBooking
+POST {{baseUrl}}/showings/{{showingId}}/bookings
+Content-Type: application/json
+
+{"seats":[{"row":1,"seat":1},{"row":1,"seat":2}]}
+
+###
+
+# 200. The list contains the booking just created.
+GET {{baseUrl}}/bookings
+
+###
+
+# 409. Row 1 seat 1 is booked. Row 1 seat 3 was free before the request.
+POST {{baseUrl}}/showings/{{showingId}}/bookings
+Content-Type: application/json
+
+{"seats":[{"row":1,"seat":3},{"row":1,"seat":1}]}
+
+###
+
+# 200. Row 1 seats 1 and 2 are booked. Row 1 seat 3 is still free.
+GET {{baseUrl}}/showings/{{showingId}}/seats
+
+###
+
+# 200. All 15 seats are still free for the tied showing in the same hall.
+GET {{baseUrl}}/showings/{{tiedShowingId}}/seats
+
+###
+
+# 200. The showing has only the original booking.
+GET {{baseUrl}}/showings/{{showingId}}/bookings
+
+###
+
+# 404. The showing has no matching ID.
+GET {{baseUrl}}/showings/{{missingId}}/bookings
+
+###
+
+# 400. The ID is not a valid ObjectId. The check runs before the database query.
+GET {{baseUrl}}/showings/{{badId}}/bookings
+
+###
+
+# 204. Cancel the original booking. The response has an empty body.
+DELETE {{baseUrl}}/bookings/{{bookingId}}
+
+###
+
+# 404. The booking was already canceled.
+DELETE {{baseUrl}}/bookings/{{bookingId}}
+
+###
+
+# 400. The booking ID is not a valid ObjectId.
+DELETE {{baseUrl}}/bookings/{{badId}}
+
+###
+
+# 200. The showing's bookings list is empty.
+GET {{baseUrl}}/showings/{{showingId}}/bookings
+
+###
+
+# 200. All 15 seats are free again.
+GET {{baseUrl}}/showings/{{showingId}}/seats
+
+###
+
+# 201. Book the same two seats again and check totalPrice equals 25000.
+# @name rebookSeats
+POST {{baseUrl}}/showings/{{showingId}}/bookings
+Content-Type: application/json
+
+{"seats":[{"row":1,"seat":1},{"row":1,"seat":2}]}
+
+###
+
+# 204. Cancel the replacement booking. The response has an empty body.
+DELETE {{baseUrl}}/bookings/{{replacementBookingId}}
+
+###
+
+# 200. The bookings list is empty.
+GET {{baseUrl}}/bookings
